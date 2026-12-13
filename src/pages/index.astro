@@ -9,6 +9,8 @@ import { Life } from '@/components/sections/Life';
 import Connect from '@/components/sections/Connect.tsx';
 import { moodboardItems } from '@/data/moodboard/items';
 import { Cursor } from '@/components/ui/Cursor';
+import { PetCompanion } from '@/components/pet/PetCompanion';
+import features from '@/config/features.json';
 
 const basePath = import.meta.env.BASE_PATH || '';
 
@@ -65,5 +67,6 @@ const resolvedMoodboardItems = moodboardItems.map((item) => {
   <Skills />
   <Life items={resolvedMoodboardItems} client:visible />
   <Connect />
+  {features.petCompanion && <PetCompanion client:idle />}
   <Cursor client:load />
 </Layout>
