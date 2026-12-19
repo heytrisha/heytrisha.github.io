@@ -182,6 +182,14 @@ export const REST_LINES = [
   'quiet screens... good screens...',
 ] as const;
 
+export const LIFE_LINES = [
+  'so many memories spinning...',
+  'the reel goes round and round...',
+  'i could watch these all day...',
+  'every photo tells a little story...',
+  'round and round... like my thoughts...',
+] as const;
+
 export const HINT_HUNGRY = "i'm hungry... click me to feed me!";
 export const HINT_SLEEPY = 'so sleepy... click me to tuck me in...';
 export const HINT_BORED = "i'm bored... click me to play!";

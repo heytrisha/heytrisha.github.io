@@ -5,7 +5,7 @@ import { getCollection } from 'astro:content';
 import type { ImageMetadata } from 'astro';
 import { Work } from '@/components/sections/Work';
 import Skills from '@/components/sections/Skills.astro';
-import { Life } from '@/components/sections/Life';
+import Life from '@/components/sections/Life.astro';
 import Connect from '@/components/sections/Connect.tsx';
 import { moodboardItems } from '@/data/moodboard/items';
 import { Cursor } from '@/components/ui/Cursor';
@@ -65,7 +65,7 @@ const resolvedMoodboardItems = moodboardItems.map((item) => {
   <Hero />
   <Work client:visible projects={workProjects} basePath={basePath} images={workImages} />
   <Skills />
-  <Life items={resolvedMoodboardItems} client:visible />
+  <Life items={resolvedMoodboardItems} />
   <Connect />
   {features.petCompanion && <PetCompanion client:idle />}
   <Cursor client:load />

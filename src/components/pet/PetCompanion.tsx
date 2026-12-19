@@ -19,6 +19,7 @@ import {
   HINT_HUNGRY,
   HINT_SLEEPY,
   IDLE_LINES,
+  LIFE_LINES,
   PICKUP_LINES,
   PLAY_LINES,
   POKE_LINES,
@@ -250,6 +251,7 @@ interface Tour {
   cards: Element[];
   toolkit: Element | null;
   imgs: Element[];
+  lifeTitle: Element | null;
   connect: Element | null;
 }
 
@@ -266,6 +268,7 @@ function buildTour(): Tour {
     cards: [],
     toolkit: null,
     imgs: [],
+    lifeTitle: null,
     connect: null,
   };
   if (typeof window === 'undefined') return empty;
@@ -280,6 +283,7 @@ function buildTour(): Tour {
   const cards = work ? [...work.querySelectorAll('a[href*="/projects/"]')] : [];
   const toolkit = skills?.querySelector('h2') ?? null;
   const imgs = life ? [...life.querySelectorAll('[data-item-index]')] : [];
+  const lifeTitle = life?.querySelector('h2') ?? null;
   const connectTitle = connect?.querySelector('h2') ?? null;
   const secs: Tour['secs'] = [];
   const heroSec = hero?.closest('section');
@@ -289,7 +293,7 @@ function buildTour(): Tour {
   if (life) secs.push({ id: 'life', top: docTop(life) });
   if (connect) secs.push({ id: 'connect', top: docTop(connect) });
   secs.sort((a, b) => a.top - b.top);
-  return { secs, hero, workTitle, cards, toolkit, imgs, connect: connectTitle };
+  return { secs, hero, workTitle, cards, toolkit, imgs, lifeTitle, connect: connectTitle };
 }
 
 /** Which scripted stop owns this scroll position. */
@@ -317,7 +321,7 @@ function stageOwnsPerch(tour: Tour, stage: StageId, perch: Element | null): bool
     case 'toolkit':
       return perch === tour.toolkit;
     case 'life':
-      return tour.imgs.includes(perch);
+      return perch === tour.lifeTitle;
     case 'connect':
       return perch === tour.connect;
     case 'bottom':
@@ -332,7 +336,7 @@ function tourSurfaces(tour: Tour): Element[] {
     tour.workTitle,
     ...tour.cards,
     tour.toolkit,
-    ...tour.imgs,
+    tour.lifeTitle,
     tour.connect,
   ].filter((el): el is Element => el !== null);
 }
@@ -454,6 +458,10 @@ export function PetCompanion() {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
+  // Hidden until the mount effect seats him on his opening perch — the SSR
+  // placeholder can't measure the title, so painting it early flashed him
+  // in the top-left corner before hydration moved him.
+  const [placed, setPlaced] = useState(false);
 
   const bubbleTimer = useRef<number>(0);
   const persistTimer = useRef<number>(0);
@@ -564,7 +572,13 @@ export function PetCompanion() {
   const tightFor = useCallback((el: Element | null): boolean => {
     if (!el) return false;
     const tour = tourRef.current;
-    return el === tour.hero || el === tour.workTitle || el === tour.toolkit || el === tour.connect;
+    return (
+      el === tour.hero ||
+      el === tour.workTitle ||
+      el === tour.toolkit ||
+      el === tour.lifeTitle ||
+      el === tour.connect
+    );
   }, []);
 
   // Current sprite height in px — grows with him; read live, never stale.
@@ -589,7 +603,7 @@ export function PetCompanion() {
             : initialStage === 'toolkit'
               ? tour.toolkit
               : initialStage === 'life'
-                ? (tour.imgs[0] ?? null)
+                ? tour.lifeTitle
                 : initialStage === 'connect'
                   ? tour.connect
                   : null;
@@ -600,13 +614,18 @@ export function PetCompanion() {
         walkTarget.current = start;
         setPos(start);
       } else {
-        const anchor = anchorOf(primary, undefined, tightFor(primary), liveHeight());
+        // Seat him mid-title, deterministically — the fade-in reveal then
+        // shows him simply sitting on the intro, never arriving from a side.
+        // (Instant sit transitions make any placement change invisible.)
+        const anchor = anchorOf(primary, window.innerWidth / 2, tightFor(primary), liveHeight());
         const start = anchor ?? { x: clampX(window.innerWidth * 0.25), y: clampY(240) };
         walkPerch.current = anchor ? primary : null;
         dockedRef.current = false;
         walkTarget.current = start;
         setPos(start);
       }
+      // Seated — reveal him where he stands.
+      setPlaced(true);
       modeRef.current = 'sit';
       acquiredAt.current = Date.now();
       sitUntil.current = Date.now() + 2000;
@@ -741,7 +760,7 @@ export function PetCompanion() {
       case 'toolkit':
         return tour.toolkit;
       case 'life':
-        return tour.imgs.find((el) => rectInViewport(cachedRect(el))) ?? tour.imgs[0] ?? null;
+        return tour.lifeTitle;
       case 'connect':
         return tour.connect;
       case 'bottom':
@@ -1025,21 +1044,24 @@ export function PetCompanion() {
         return;
       }
 
-      // LIFE: hops from image to image, never lingers.
+      // LIFE: rests fixed on the title and watches the reel. The photos
+      // spin on their own — he stays planted, no pacing, no hopping.
+      // One "watching the reel" line per visit, like the toolkit rest sigh.
       if (stage === 'life') {
-        let imgs = tour.imgs.filter((el) => rectInViewport(cachedRect(el)));
-        if (imgs.length === 0) {
-          // Polaroids hydrate lazily — refresh and retry before giving up.
-          tourRef.current = buildTour();
-          imgs = tourRef.current.imgs.filter((el) => rectInViewport(cachedRect(el)));
-        }
-        if (imgs.length === 0) {
+        if (!tour.lifeTitle) {
           sit(1500);
           return;
         }
-        const idx = perch ? imgs.indexOf(perch) : -1;
-        const next = imgs[(idx + 1) % imgs.length];
-        jumpToSurface(next);
+        if (perch !== tour.lifeTitle) {
+          jumpToSurface(tour.lifeTitle);
+          return;
+        }
+        const visits = stageVisits.current.life;
+        if (lastRestKey.current !== `life-${visits}`) {
+          lastRestKey.current = `life-${visits}`;
+          say(pickCycle(LIFE_LINES, visits), 4200);
+        }
+        sit(4000);
         return;
       }
 
@@ -1517,122 +1539,135 @@ export function PetCompanion() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="pointer-events-none fixed inset-0 z-[60]" aria-label="Tiny portfolio pet">
+      <div
+        className="pointer-events-none fixed inset-0 z-[60] transition-opacity duration-300"
+        aria-label="Tiny portfolio pet"
+        style={{ opacity: placed ? 1 : 0, visibility: placed ? 'visible' : 'hidden' }}
+      >
         {/* The character itself — no box, no chrome. Just a little guy. */}
+        {/* Position layer: x/y only. Instant while sitting (seating should
+            never read as movement — that was the corner-to-intro zip), a
+            0.12s tween only while walking or being dragged. */}
         <motion.div
-          animate={
-            reducedMotion
-              ? { x: pos.x, y: pos.y, scale: 1, rotate: 0 }
-              : grabbed
-                ? { x: pos.x, y: pos.y, scale: 1.15, rotate: 0 }
-                : hopping
-                  ? { x: pos.x, y: pos.y - 22, scale: 1.08, rotate: 0 }
-                  : walking
-                    ? { x: pos.x, y: pos.y, scale: 1, rotate: 0 }
-                    : sleeping
-                      ? { x: pos.x, y: pos.y, scale: 1, rotate: 0 }
-                      : { x: pos.x, y: [pos.y, pos.y - 3, pos.y], scale: 1, rotate: 0 }
-          }
-          transition={
-            grabbed || walking
-              ? { duration: 0.1 }
-              : hopping
-                ? { duration: 0.5 }
-                : { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }
-          }
+          animate={{ x: pos.x, y: pos.y }}
+          transition={{ duration: walking || grabbed ? 0.12 : 0 }}
           className="pointer-events-auto relative flex w-fit flex-col"
         >
-          {!bubbleBelow ? (
-            <div className="w-[172px]">
-              {bubble ? (
-                <motion.div
-                  key={bubble.id}
-                  role="status"
-                  aria-live="polite"
-                  initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  className="border-border bg-card/95 pointer-events-none mb-2 max-w-[172px] rounded-xl rounded-bl-sm border px-2.5 py-1.5 text-xs leading-snug shadow-lg backdrop-blur"
-                >
-                  {bubble.text}
-                </motion.div>
-              ) : null}
-            </div>
-          ) : null}
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Tiny pet. Hover to see what it needs, click to care for it."
-            onPointerDown={onSpritePointerDown}
-            onPointerMove={onSpritePointerMove}
-            onPointerUp={endGrab}
-            onPointerCancel={endGrab}
-            onPointerEnter={onHover}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                care();
-              }
-            }}
-            className="focus-visible:ring-ring w-fit cursor-pointer touch-none rounded-lg select-none focus-visible:ring-2 focus-visible:outline-none"
-            style={{
-              filter: 'drop-shadow(0 4px 10px rgb(0 0 0 / 0.45))',
-              transform: `scaleX(${direction})`,
-            }}
+          {/* Character layer: bob, bounce, pick-me-up scale — never position. */}
+          <motion.div
+            animate={
+              reducedMotion || walking || sleeping
+                ? { y: 0, scale: 1 }
+                : grabbed
+                  ? { y: 0, scale: 1.15 }
+                  : hopping
+                    ? { y: -22, scale: 1.08 }
+                    : { y: [0, -3, 0], scale: 1 }
+            }
+            transition={
+              grabbed || hopping
+                ? { duration: 0.5 }
+                : { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }
+            }
+            className="relative flex w-fit flex-col"
           >
-            <MemoPixelSprite stage={stage} dizzy={dizzy} sleeping={sleeping} legFrame={legFrame} />
-          </div>
-          {bubbleBelow ? (
-            <div className="w-[172px]">
-              {bubble ? (
-                <motion.div
-                  key={bubble.id}
-                  role="status"
-                  aria-live="polite"
-                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  className="border-border bg-card/95 pointer-events-none mt-2 max-w-[172px] rounded-xl rounded-tl-sm border px-2.5 py-1.5 text-xs leading-snug shadow-lg backdrop-blur"
-                >
-                  {bubble.text}
-                </motion.div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {dizzy ? (
+            {!bubbleBelow ? (
+              <div className="w-[172px]">
+                {bubble ? (
+                  <motion.div
+                    key={bubble.id}
+                    role="status"
+                    aria-live="polite"
+                    initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    className="border-border bg-card/95 pointer-events-none mb-2 max-w-[172px] rounded-xl rounded-bl-sm border px-2.5 py-1.5 text-xs leading-snug shadow-lg backdrop-blur"
+                  >
+                    {bubble.text}
+                  </motion.div>
+                ) : null}
+              </div>
+            ) : null}
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-3 left-1/2 flex -translate-x-1/2 gap-0.5 text-[10px]"
+              role="button"
+              tabIndex={0}
+              aria-label="Tiny pet. Hover to see what it needs, click to care for it."
+              onPointerDown={onSpritePointerDown}
+              onPointerMove={onSpritePointerMove}
+              onPointerUp={endGrab}
+              onPointerCancel={endGrab}
+              onPointerEnter={onHover}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  care();
+                }
+              }}
+              className="focus-visible:ring-ring w-fit cursor-pointer touch-none rounded-lg select-none focus-visible:ring-2 focus-visible:outline-none"
+              style={{
+                filter: 'drop-shadow(0 4px 10px rgb(0 0 0 / 0.45))',
+                transform: `scaleX(${direction})`,
+              }}
             >
-              <motion.span
-                animate={{ y: [0, -3, 0], rotate: 360 }}
-                transition={{ duration: 1, repeat: Infinity }}
-              >
-                ★
-              </motion.span>
-              <motion.span
-                animate={{ y: [0, -4, 0], rotate: 360 }}
-                transition={{ duration: 1, repeat: Infinity, delay: 0.15 }}
-              >
-                ★
-              </motion.span>
-              <motion.span
-                animate={{ y: [0, -3, 0], rotate: 360 }}
-                transition={{ duration: 1, repeat: Infinity, delay: 0.3 }}
-              >
-                ★
-              </motion.span>
+              <MemoPixelSprite
+                stage={stage}
+                dizzy={dizzy}
+                sleeping={sleeping}
+                legFrame={legFrame}
+              />
             </div>
-          ) : null}
-          {sleeping ? (
-            <motion.div
-              aria-hidden="true"
-              className="text-muted-foreground pointer-events-none absolute -top-4 right-1 text-sm font-bold"
-              animate={{ y: [0, -6], opacity: [1, 0.4] }}
-              transition={{ duration: 1.4, repeat: Infinity }}
-            >
-              z
-            </motion.div>
-          ) : null}
+            {bubbleBelow ? (
+              <div className="w-[172px]">
+                {bubble ? (
+                  <motion.div
+                    key={bubble.id}
+                    role="status"
+                    aria-live="polite"
+                    initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    className="border-border bg-card/95 pointer-events-none mt-2 max-w-[172px] rounded-xl rounded-tl-sm border px-2.5 py-1.5 text-xs leading-snug shadow-lg backdrop-blur"
+                  >
+                    {bubble.text}
+                  </motion.div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {dizzy ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-3 left-1/2 flex -translate-x-1/2 gap-0.5 text-[10px]"
+              >
+                <motion.span
+                  animate={{ y: [0, -3, 0], rotate: 360 }}
+                  transition={{ duration: 1, repeat: Infinity }}
+                >
+                  ★
+                </motion.span>
+                <motion.span
+                  animate={{ y: [0, -4, 0], rotate: 360 }}
+                  transition={{ duration: 1, repeat: Infinity, delay: 0.15 }}
+                >
+                  ★
+                </motion.span>
+                <motion.span
+                  animate={{ y: [0, -3, 0], rotate: 360 }}
+                  transition={{ duration: 1, repeat: Infinity, delay: 0.3 }}
+                >
+                  ★
+                </motion.span>
+              </div>
+            ) : null}
+            {sleeping ? (
+              <motion.div
+                aria-hidden="true"
+                className="text-muted-foreground pointer-events-none absolute -top-4 right-1 text-sm font-bold"
+                animate={{ y: [0, -6], opacity: [1, 0.4] }}
+                transition={{ duration: 1.4, repeat: Infinity }}
+              >
+                z
+              </motion.div>
+            ) : null}
+          </motion.div>
         </motion.div>
       </div>
     </MotionConfig>

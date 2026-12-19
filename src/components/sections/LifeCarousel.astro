@@ -1,0 +1,82 @@
+---
+/**
+ * Spinning film ring for the Life section.
+ *
+ * All polaroids ride a 3D ring that rotates continuously; hovering anywhere
+ * on the reel pauses it so a photo can be looked at. Back-facing photos are
+ * hidden so text never reads mirrored. Static Astro — the spin, pause, and
+ * reduced-motion stop are pure CSS, no JS.
+ *
+ * Pet note: perches are intentionally omitted here. A dog that chased 20
+ * moving frames would never land, so the companion takes a sitting break
+ * while this stage owns the scroll (its life-stage fallbacks already do
+ * exactly that when no perches exist).
+ */
+import { Polaroid } from '@/components/moodboard/Polaroid';
+import type { MoodboardItem } from '@/data/moodboard/items';
+
+interface Properties {
+  items: MoodboardItem[];
+}
+
+const { items } = Astro.props as Properties;
+
+const photos = items.filter(
+  (item): item is Extract<MoodboardItem, { type: 'polaroid' }> => item.type === 'polaroid',
+);
+const step = 360 / Math.max(photos.length, 1);
+---
+
+<div
+  class="carousel-viewport relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)] py-20"
+>
+  <div class="carousel-ring relative mx-auto h-[180px] w-44 sm:w-48">
+    {
+      photos.map((photo, i) => (
+        <div
+          class="carousel-item absolute inset-0"
+          style={{
+            transform: `rotateY(${(i * step).toFixed(2)}deg) translateZ(var(--ring-radius))`,
+          }}
+        >
+          {/* Inner wrapper: `scale` as a standalone property was ignored
+              (frames rendered full-size and overlapped), so shrink here
+              with a plain transform instead. */}
+          <div style={{ transform: 'scale(0.7)', transformOrigin: 'top center' }}>
+            <Polaroid {...photo.props} pin="none" hideCaption />
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <p class="text-muted-foreground mt-8 text-center text-xs tracking-wide">
+    hover the reel to pause it
+  </p>
+</div>
+
+<style>
+  .carousel-viewport {
+    perspective: 1400px;
+  }
+  .carousel-ring {
+    --ring-radius: 520px;
+    transform-style: preserve-3d;
+    animation: carousel-spin 70s linear infinite;
+  }
+  .carousel-item {
+    backface-visibility: hidden;
+  }
+  @keyframes carousel-spin {
+    to {
+      transform: rotateY(360deg);
+    }
+  }
+  .carousel-viewport:hover .carousel-ring {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .carousel-ring {
+      animation: none;
+    }
+  }
+</style>
