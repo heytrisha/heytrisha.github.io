@@ -325,7 +325,9 @@ function stageOwnsPerch(tour: Tour, stage: StageId, perch: Element | null): bool
     case 'connect':
       return perch === tour.connect;
     case 'bottom':
-      return false;
+      // The floor (null perch) and the connect title are both his at
+      // page end — otherwise every hop up got instantly evicted.
+      return perch === tour.connect;
   }
 }
 
@@ -339,16 +341,6 @@ function tourSurfaces(tour: Tour): Element[] {
     tour.lifeTitle,
     tour.connect,
   ].filter((el): el is Element => el !== null);
-}
-
-function rectInViewport(rect: DOMRect, margin = 40): boolean {
-  if (typeof window === 'undefined') return false;
-  return (
-    rect.bottom > 64 + margin &&
-    rect.top < window.innerHeight - margin &&
-    rect.right > margin &&
-    rect.left < window.innerWidth - margin
-  );
 }
 
 /** Tight glyph box of an element's text — so titles are walked on their
@@ -422,6 +414,7 @@ function anchorOf(
   preferredX: number | undefined,
   tight: boolean,
   h: number,
+  glued = false,
 ): { x: number; y: number } | null {
   const span = spanOf(el, tight);
   if (!span) return null;
@@ -430,7 +423,12 @@ function anchorOf(
     preferredX === undefined
       ? minX + Math.random() * Math.max(0, maxX - minX)
       : Math.min(Math.max(preferredX, minX), maxX);
-  return { x: clampX(x), y: clampY(top - h + 8) };
+  // Titles (tight glyph boxes): feet rest right on the text's top edge —
+  // a deeper sink covered the letters. Shells (cards, frames): sink 8px
+  // so he reads as standing ON the surface. `glued` skips the viewport
+  // clamp so he can ride his perch under the header or off-screen.
+  const seat = top - h + (tight ? 1 : 8);
+  return { x: clampX(x), y: glued ? seat : clampY(seat) };
 }
 
 export function PetCompanion() {
@@ -499,6 +497,10 @@ export function PetCompanion() {
   // A stage change (or card hop) requested mid-jump waits for landing —
   // jumps always commit, never restart mid-air.
   const pendingStageRef = useRef<StageId | null>(null);
+  // Scroll position at the last stage re-check. Stage changes trigger on
+  // cumulative distance, not per-event velocity — slow wheel scrolling
+  // never crosses the velocity gate but still moves whole pages.
+  const lastStageY = useRef(0);
   const dragState = useRef({
     holding: false,
     startX: 0,
@@ -595,6 +597,7 @@ export function PetCompanion() {
       stageRef.current = initialStage;
       stageVisits.current[initialStage] += 1;
       lastScrollAt.current = Date.now();
+      lastStageY.current = window.scrollY;
       const primary =
         initialStage === 'hero'
           ? tour.hero
@@ -716,9 +719,13 @@ export function PetCompanion() {
     setWalking(true);
   }, []);
 
-  // Arc-jump onto a tour surface at a random spot.
+  // Arc-jump onto a tour surface at a random spot. Validity-gated: without
+  // this check the decide loop kept launching him at titles whose seat had
+  // left the standable band — land, get evicted by the strict path, launch
+  // again, forever. Now he simply sits and waits for a real seat.
   const jumpToSurface = useCallback(
     (el: Element) => {
+      if (!landingValid(el, liveHeight())) return false;
       const anchor = anchorOf(el, undefined, tightFor(el), liveHeight());
       if (!anchor) return false;
       dockedRef.current = false;
@@ -765,6 +772,24 @@ export function PetCompanion() {
         return tour.connect;
       case 'bottom':
         return null;
+    }
+  }
+
+  /** Every surface a stage owns — for fallback landings. */
+  function stageSurfaces(tour: Tour, stage: StageId): Element[] {
+    switch (stage) {
+      case 'hero':
+        return [tour.hero].filter((el): el is Element => el !== null);
+      case 'work':
+        return [tour.workTitle, ...tour.cards].filter((el): el is Element => el !== null);
+      case 'toolkit':
+        return [tour.toolkit].filter((el): el is Element => el !== null);
+      case 'life':
+        return [tour.lifeTitle].filter((el): el is Element => el !== null);
+      case 'connect':
+        return [tour.connect].filter((el): el is Element => el !== null);
+      case 'bottom':
+        return [];
     }
   }
 
@@ -819,13 +844,27 @@ export function PetCompanion() {
         return;
       }
       const el = primarySurface(tour, stage);
-      if (el) {
-        jumpToSurface(el);
-      } else {
-        modeRef.current = 'sit';
-        setWalking(false);
-        sitUntil.current = Date.now() + 2000;
+      if (el && jumpToSurface(el)) {
+        return;
       }
+      // Primary seat not standable (e.g. work title still too high) — try
+      // ANY standable surface this stage owns before giving up, so he
+      // doesn't ride the old stage's perch off-screen waiting for decide.
+      const hop = nearestLanding(
+        posRef.current,
+        stageSurfaces(tour, stage),
+        tightFor,
+        liveHeight(),
+      );
+      if (hop) {
+        dockedRef.current = false;
+        jumpTo(hop.anchor, hop.el);
+        return;
+      }
+      // Nothing standable — sit and wait for one.
+      modeRef.current = 'sit';
+      setWalking(false);
+      sitUntil.current = Date.now() + 2000;
     },
     [jumpTo, jumpToSurface, tightFor, trail, liveHeight],
   );
@@ -846,37 +885,14 @@ export function PetCompanion() {
       const perch = walkPerch.current;
       const mode = modeRef.current;
 
-      // Sitting or napping: stay planted, y glued to the perch so layout
-      // shifts carry it along. Strict path: if the seat left the screen,
-      // jump to the closest standable surface immediately — never hover
-      // at a clamped edge waiting for the decide loop.
+      // Sitting or napping: GLUED to the perch — y follows its true
+      // position (no viewport clamp), so he rides it under the header or
+      // off-screen rather than hopping around hunting for a landing.
       if (live.sleeping || mode === 'sit') {
         if (perch && !stageOwnsPerch(tourRef.current, stageRef.current, perch)) {
           walkPerch.current = null;
-        } else if (perch && !landingValid(perch, liveHeight())) {
-          walkPerch.current = null;
-          const hop = nearestLanding(
-            previous,
-            tourSurfaces(tourRef.current),
-            tightFor,
-            liveHeight(),
-          );
-          if (hop) {
-            if (live.sleeping) {
-              // Napping through it: teleport, don't arc.
-              walkTarget.current = hop.anchor;
-              walkPerch.current = hop.el;
-              setPos(hop.anchor);
-            } else {
-              dockedRef.current = false;
-              jumpTo(hop.anchor, hop.el);
-            }
-          } else {
-            modeRef.current = 'sit';
-            setWalking(false);
-          }
         } else if (perch) {
-          const anchor = anchorOf(perch, previous.x, tightFor(perch), liveHeight());
+          const anchor = anchorOf(perch, previous.x, tightFor(perch), liveHeight(), true);
           if (!anchor) {
             walkPerch.current = null;
           } else if (Math.abs(anchor.y - previous.y) > 1) {
@@ -903,7 +919,15 @@ export function PetCompanion() {
         }
         const target = walkTarget.current;
         if (jumpT.current >= 1) {
-          setPos(target);
+          // Land on a freshly measured seat, not the mid-arc target: the
+          // page may have scrolled during the jump, and the stale target
+          // planted him on the letters before the y-glue climbed him off.
+          let landing = target;
+          if (jumpPerch) {
+            const fresh = anchorOf(jumpPerch, target.x, tightFor(jumpPerch), liveHeight());
+            if (fresh) landing = fresh;
+          }
+          setPos(landing);
           acquiredAt.current = Date.now();
           trail(`land@${stageRef.current}`);
           // A stage change queued mid-jump takes off immediately — snappy chains.
@@ -940,21 +964,12 @@ export function PetCompanion() {
         let hi: number;
         if (perch) {
           if (!landingValid(perch, liveHeight())) {
-            // Strolled off-screen mid-stride — strict path: nearest landing.
-            walkPerch.current = null;
-            const hop = nearestLanding(
-              previous,
-              tourSurfaces(tourRef.current),
-              tightFor,
-              liveHeight(),
-            );
-            if (hop) {
-              dockedRef.current = false;
-              jumpTo(hop.anchor, hop.el);
-            } else {
-              modeRef.current = 'sit';
-              setWalking(false);
-            }
+            // Surface left the standable band mid-stroll: stop walking and
+            // ride it out — the sit-branch glue keeps him attached to his
+            // perch's true position. No eviction hops, no fake floor.
+            modeRef.current = 'sit';
+            setWalking(false);
+            sitUntil.current = Date.now() + 600;
             return;
           }
           const tight = tightFor(perch);
@@ -1076,17 +1091,34 @@ export function PetCompanion() {
         return;
       }
 
-      // BOTTOM DOCK: free side-to-side along the bottom edge, with the
-      // occasional hop back up to the connect title when it's visible.
+      // BOTTOM DOCK: at page end he alternates — strolls the "Let's
+      // connect" title when its seat is genuinely on screen, and paces
+      // the floor. No ping-pong: the stage owns both perches, and each
+      // hop up is followed by a real stay, then a deliberate drop down.
       if (stage === 'bottom') {
+        if (tour.connect && perch === tour.connect) {
+          // On the title: stroll it a while, then head back to the floor.
+          if (hitEdge.current || Date.now() - acquiredAt.current > 9000) {
+            hitEdge.current = false;
+            dockedRef.current = true;
+            walkPerch.current = null;
+            jumpTo({ x: clampX(posRef.current.x), y: clampY(window.innerHeight - 100) }, null);
+            return;
+          }
+          if (Math.random() < 0.7) strollOn(tour.connect);
+          else sit(2000);
+          return;
+        }
         if (!dockedRef.current) {
           dockedRef.current = true;
+          walkPerch.current = null;
           jumpTo({ x: clampX(posRef.current.x), y: clampY(window.innerHeight - 100) }, null);
           return;
         }
-        if (tour.connect && rectInViewport(cachedRect(tour.connect)) && Math.random() < 0.3) {
-          jumpToSurface(tour.connect);
-          return;
+        // Hop up only when the title's seat is actually standable —
+        // rectInViewport alone sent him leaping at seats off-screen.
+        if (tour.connect && landingValid(tour.connect, H) && Math.random() < 0.3) {
+          if (jumpToSurface(tour.connect)) return;
         }
         const w = window.innerWidth;
         const targetX =
@@ -1220,13 +1252,41 @@ export function PetCompanion() {
         lastY = y;
         lastScrollAt.current = Date.now();
         const live = liveRef.current;
-        if (!reducedMotion && !live.grabbed && !live.dizzy && velocity > 12) {
-          // A new section owns this scroll position — travel to its stage.
+        const canMove = !reducedMotion && !live.grabbed && !live.dizzy;
+        // Ride the current surface on EVERY scroll frame, even while
+        // smooth-scroll coasts under the velocity threshold — freezing
+        // there detached him from the perch and the next tick snapped
+        // him back, which read as constant glitching.
+        if (
+          canMove &&
+          walkPerch.current &&
+          modeRef.current !== 'jump' &&
+          landingValid(walkPerch.current, liveHeight())
+        ) {
+          const anchor = anchorOf(
+            walkPerch.current,
+            posRef.current.x,
+            tightFor(walkPerch.current),
+            liveHeight(),
+          );
+          if (anchor && Math.abs(anchor.y - posRef.current.y) > 1) {
+            setPos({ x: posRef.current.x, y: anchor.y });
+          }
+        }
+        // Stage ownership follows CUMULATIVE distance, not per-event
+        // velocity: a slow wheel scroll never crosses the velocity gate
+        // but still moves whole pages — he used to stay glued to his
+        // first perch and ride it off-screen.
+        if (canMove && Math.abs(y - lastStageY.current) > 60) {
+          lastStageY.current = y;
           const stage = computeStage(tourRef.current);
           if (stage !== stageRef.current) {
             goToStage(stage);
-          } else if (
-            stage === 'work' &&
+          }
+        }
+        if (canMove && velocity > 12) {
+          if (
+            stageRef.current === 'work' &&
             !live.sleeping &&
             modeRef.current !== 'jump' &&
             Date.now() - lastCardHop.current > 900
@@ -1242,25 +1302,11 @@ export function PetCompanion() {
               const next = idx >= 0 ? cards[(idx + 1) % cards.length] : cards[0];
               jumpToSurface(next);
             }
-          } else if (
-            walkPerch.current &&
-            modeRef.current !== 'jump' &&
-            landingValid(walkPerch.current, liveHeight())
-          ) {
-            // Ride the current surface along: y glued to the perch, x untouched.
-            // (If it left the screen, the 70ms tick re-seats him via strict path.)
-            const anchor = anchorOf(
-              walkPerch.current,
-              posRef.current.x,
-              tightFor(walkPerch.current),
-              liveHeight(),
-            );
-            if (anchor && Math.abs(anchor.y - posRef.current.y) > 1) {
-              setPos({ x: posRef.current.x, y: anchor.y });
-            }
           }
-          // Bounce along with the scroll — little jumps as the page moves.
+          // Bounce along with the scroll — only on deliberate flicks, so
+          // gentle scrolling doesn't twitch him every 650ms.
           if (
+            velocity > 60 &&
             modeRef.current !== 'jump' &&
             !live.sleeping &&
             Date.now() - lastScrollHop.current > 650
@@ -1545,12 +1591,12 @@ export function PetCompanion() {
         style={{ opacity: placed ? 1 : 0, visibility: placed ? 'visible' : 'hidden' }}
       >
         {/* The character itself — no box, no chrome. Just a little guy. */}
-        {/* Position layer: x/y only. Instant while sitting (seating should
-            never read as movement — that was the corner-to-intro zip), a
-            0.12s tween only while walking or being dragged. */}
+        {/* Position layer: x/y only, one short uniform tween. Instant snaps
+            while sitting made every scroll-time reseat visibly jump; the
+            entrance is safe because he's hidden until seated. */}
         <motion.div
           animate={{ x: pos.x, y: pos.y }}
-          transition={{ duration: walking || grabbed ? 0.12 : 0 }}
+          transition={{ duration: 0.12 }}
           className="pointer-events-auto relative flex w-fit flex-col"
         >
           {/* Character layer: bob, bounce, pick-me-up scale — never position. */}
@@ -1571,8 +1617,12 @@ export function PetCompanion() {
             }
             className="relative flex w-fit flex-col"
           >
+            {/* Bubbles float ABOVE/BELOW the sprite, never in flow — an
+                in-flow bubble pushed the sprite ~54px down into the title
+                letters whenever he spoke, then popped him back up when it
+                cleared. That was the "standing on the letters" bug. */}
             {!bubbleBelow ? (
-              <div className="w-[172px]">
+              <div className="pointer-events-none absolute bottom-full left-0 mb-2 w-[172px]">
                 {bubble ? (
                   <motion.div
                     key={bubble.id}
@@ -1580,7 +1630,7 @@ export function PetCompanion() {
                     aria-live="polite"
                     initial={{ opacity: 0, y: 6, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    className="border-border bg-card/95 pointer-events-none mb-2 max-w-[172px] rounded-xl rounded-bl-sm border px-2.5 py-1.5 text-xs leading-snug shadow-lg backdrop-blur"
+                    className="border-border bg-card/95 pointer-events-none max-w-[172px] rounded-xl rounded-bl-sm border px-2.5 py-1.5 text-xs leading-snug shadow-lg backdrop-blur"
                   >
                     {bubble.text}
                   </motion.div>
@@ -1616,7 +1666,7 @@ export function PetCompanion() {
               />
             </div>
             {bubbleBelow ? (
-              <div className="w-[172px]">
+              <div className="pointer-events-none absolute top-full left-0 mt-2 w-[172px]">
                 {bubble ? (
                   <motion.div
                     key={bubble.id}
@@ -1624,7 +1674,7 @@ export function PetCompanion() {
                     aria-live="polite"
                     initial={{ opacity: 0, y: -6, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    className="border-border bg-card/95 pointer-events-none mt-2 max-w-[172px] rounded-xl rounded-tl-sm border px-2.5 py-1.5 text-xs leading-snug shadow-lg backdrop-blur"
+                    className="border-border bg-card/95 pointer-events-none max-w-[172px] rounded-xl rounded-tl-sm border px-2.5 py-1.5 text-xs leading-snug shadow-lg backdrop-blur"
                   >
                     {bubble.text}
                   </motion.div>
