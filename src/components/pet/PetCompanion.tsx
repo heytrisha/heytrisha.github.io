@@ -497,6 +497,10 @@ export function PetCompanion() {
   // A stage change (or card hop) requested mid-jump waits for landing —
   // jumps always commit, never restart mid-air.
   const pendingStageRef = useRef<StageId | null>(null);
+  // Scroll position at the last stage re-check. Stage changes trigger on
+  // cumulative distance, not per-event velocity — slow wheel scrolling
+  // never crosses the velocity gate but still moves whole pages.
+  const lastStageY = useRef(0);
   const dragState = useRef({
     holding: false,
     startX: 0,
@@ -593,6 +597,7 @@ export function PetCompanion() {
       stageRef.current = initialStage;
       stageVisits.current[initialStage] += 1;
       lastScrollAt.current = Date.now();
+      lastStageY.current = window.scrollY;
       const primary =
         initialStage === 'hero'
           ? tour.hero
@@ -1268,13 +1273,20 @@ export function PetCompanion() {
             setPos({ x: posRef.current.x, y: anchor.y });
           }
         }
-        if (canMove && velocity > 12) {
-          // A new section owns this scroll position — travel to its stage.
+        // Stage ownership follows CUMULATIVE distance, not per-event
+        // velocity: a slow wheel scroll never crosses the velocity gate
+        // but still moves whole pages — he used to stay glued to his
+        // first perch and ride it off-screen.
+        if (canMove && Math.abs(y - lastStageY.current) > 60) {
+          lastStageY.current = y;
           const stage = computeStage(tourRef.current);
           if (stage !== stageRef.current) {
             goToStage(stage);
-          } else if (
-            stage === 'work' &&
+          }
+        }
+        if (canMove && velocity > 12) {
+          if (
+            stageRef.current === 'work' &&
             !live.sleeping &&
             modeRef.current !== 'jump' &&
             Date.now() - lastCardHop.current > 900
