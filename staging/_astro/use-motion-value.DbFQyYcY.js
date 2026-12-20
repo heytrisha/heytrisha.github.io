@@ -1,0 +1,1 @@
+import{a as e}from"./rolldown-runtime.BWaJ3C7D.js";import{Y as t,r as n,w as r}from"./react.BeYZscXZ.js";import{t as i}from"./react.CoQrC8rV.js";var a=e(i(),1);function o(e){let i=t(()=>r(e)),{isStatic:o}=(0,a.useContext)(n);if(o){let[,t]=(0,a.useState)(e);(0,a.useEffect)(()=>i.on(`change`,t),[])}return i}export{o as t};
