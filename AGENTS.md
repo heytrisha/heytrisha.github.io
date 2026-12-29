@@ -122,11 +122,30 @@ Re-runs the same gates as reusable workflows:
 | Task                | Make                | pnpm                  |
 | ------------------- | ------------------- | --------------------- |
 | Install             | `make install`      | `pnpm install`        |
+| Dev server          | `make dev`          | — (guarded script)    |
+| Dev server restart  | `make dev-restart`  | — (guarded script)    |
 | Lint                | `make lint`         | `pnpm run lint`       |
 | Lint (auto-fix)     | `pnpm run lint:fix` | `pnpm run lint:fix`   |
 | Format check        | `make format`       | `pnpm run format`     |
 | Format (write)      | `make format-fix`   | `pnpm run format:fix` |
 | Type + .astro check | `make check`        | `pnpm run check`      |
+
+### Dev server lifecycle (read before restarting)
+
+Every dev-server start re-optimizes Vite deps. A browser tab that outlives a
+restart keeps requesting the old optimized chunks and gets `504 Outdated
+Optimize Dep` — pages appear to lose their styles/images until a hard refresh.
+This is the recurring "case studies are messed up" bug; it is not a content bug.
+
+- Always use `make dev`. The guard script never starts a second server; it
+  tells you one is already running.
+- Use `make dev-restart` to recycle a wedged server, then hard-refresh open
+  tabs (`Cmd+Shift+R`).
+- Never run `pnpm dev` alongside an existing server, and avoid restarting
+  while a browser tab is open unless you tell the user to refresh.
+- Content-collection edits trigger a forced full-reload via a small Vite
+  plugin in `astro.config.mjs` (`contentFullReload`), so HMR can never
+  leave a page half-patched.
 
 ### Hooks lifecycle
 

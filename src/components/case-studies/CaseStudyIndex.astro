@@ -11,6 +11,7 @@ const { projectId } = Astro.props as Properties;
 
 const sectionsByProject: Record<string, { id: string; label: string }[]> = {
   sampatti: [
+    { id: 'prototype', label: 'Try it first' },
     { id: 'problem', label: 'The problem' },
     { id: 'research', label: 'Research' },
     { id: 'principles', label: 'Design principles' },

@@ -1,9 +1,10 @@
-.PHONY: help install dev build preview clean lint format format-fix check
+.PHONY: help install dev dev-restart build preview clean lint format format-fix check
 
 help:
 	@echo "Available targets:"
 	@echo "  make install        Install dependencies"
-	@echo "  make dev            Start local dev server"
+	@echo "  make dev            Start local dev server (never a second one)"
+	@echo "  make dev-restart    Restart the dev server (refresh open tabs after)"
 	@echo "  make build          Build for production"
 	@echo "  make build-staging  Build with staging base path"
 	@echo "  make preview        Preview production build locally"
@@ -17,7 +18,10 @@ install:
 	corepack pnpm install
 
 dev:
-	corepack pnpm dev
+	sh scripts/dev.sh
+
+dev-restart:
+	sh scripts/dev-restart.sh
 
 build:
 	corepack pnpm run build
