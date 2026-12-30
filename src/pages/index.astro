@@ -7,6 +7,7 @@ import { Work } from '@/components/sections/Work';
 import Skills from '@/components/sections/Skills.astro';
 import Life from '@/components/sections/Life.astro';
 import Connect from '@/components/sections/Connect.tsx';
+import { getImage } from 'astro:assets';
 import { moodboardItems } from '@/data/moodboard/items';
 import { Cursor } from '@/components/ui/Cursor';
 
@@ -41,22 +42,37 @@ const lifeImages = import.meta.glob<{ default: ImageMetadata }>(
   { eager: true },
 );
 
-// Resolve image URLs for moodboard items
-const resolvedMoodboardItems = moodboardItems.map((item) => {
-  if (item.type === 'polaroid' && item.props.src) {
-    const imageModule = lifeImages[item.props.src];
-    if (imageModule) {
-      return {
-        ...item,
-        props: {
-          ...item.props,
-          src: imageModule.default.src,
-        },
-      };
+// Resolve and optimize image URLs for moodboard items. The carousel displays
+// each polaroid at ~104–115px wide, so serve small responsive WebP variants
+// instead of the 3000–4000px originals.
+const resolvedMoodboardItems = await Promise.all(
+  moodboardItems.map(async (item) => {
+    if (item.type === 'polaroid' && item.props.src) {
+      const imageModule = lifeImages[item.props.src];
+      if (imageModule) {
+        const optimized = await getImage({
+          src: imageModule.default,
+          width: 320,
+          widths: [160, 240, 320],
+          format: 'webp',
+          quality: 75,
+        });
+        return {
+          ...item,
+          props: {
+            ...item.props,
+            src: optimized.src,
+            srcSet: optimized.srcSet.attribute,
+            sizes: '(min-width: 640px) 115px, 104px',
+            width: optimized.attributes.width,
+            height: optimized.attributes.height,
+          },
+        };
+      }
     }
-  }
-  return item;
-});
+    return item;
+  }),
+);
 ---
 
 <Layout>

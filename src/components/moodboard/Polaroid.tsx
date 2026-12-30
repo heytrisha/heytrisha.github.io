@@ -2,6 +2,10 @@ interface PolaroidProperties {
   color: string;
   caption: string;
   src?: string;
+  srcSet?: string;
+  sizes?: string;
+  width?: number;
+  height?: number;
   /** 'pushpin' for the board look, 'clip' for hanging, 'none' for a bare frame. */
   pin?: 'pushpin' | 'clip' | 'none';
   /** Hide the caption strip for a pure-photo look. */
@@ -12,6 +16,10 @@ export function Polaroid({
   color,
   caption,
   src,
+  srcSet,
+  sizes,
+  width,
+  height,
   pin = 'pushpin',
   hideCaption = false,
 }: PolaroidProperties) {
@@ -54,7 +62,17 @@ export function Polaroid({
 
       <div className="aspect-[3/4] w-full overflow-hidden">
         {src ? (
-          <img src={src} alt={caption} className="h-full w-full object-cover" loading="lazy" />
+          <img
+            src={src}
+            srcSet={srcSet}
+            sizes={sizes}
+            width={width}
+            height={height}
+            alt={caption}
+            className="h-full w-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
         ) : (
           <div className="h-full w-full" style={{ backgroundColor: color }} />
         )}

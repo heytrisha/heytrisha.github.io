@@ -1,5 +1,16 @@
 export type MoodboardItem =
-  | { type: 'polaroid'; props: { color: string; caption: string; src?: string } }
+  | {
+      type: 'polaroid';
+      props: {
+        color: string;
+        caption: string;
+        src?: string;
+        srcSet?: string;
+        sizes?: string;
+        width?: number;
+        height?: number;
+      };
+    }
   | { type: 'stickyNote'; props: { text: string; color: string } };
 
 export const moodboardItems: MoodboardItem[] = [
