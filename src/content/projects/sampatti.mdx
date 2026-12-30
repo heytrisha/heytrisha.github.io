@@ -12,13 +12,13 @@ tldr:
     'India added 40M first-time investors, yet only 35M SIP accounts are active. The gap is decision confidence: Rohan (23) finished KYC, then closed the app three times at 200+ funds.',
     '## Key challenges',
     'Choosing who not to design for: one aware-but-inactive segment with the clearest unmet need.',
-    'Guidance without control: opinionated 80/20 defaults with visible escape hatches for informed users.',
-    'Trust with money: exit loads, taxes, and assumptions surfaced at the point of decision, not lock icons.',
+    'Guidance without control: a recommended 80/20 default with visible escape hatches for informed users.',
+    'Trust with money: exit loads, taxes, and assumptions shown at the point of decision instead of lock icons.',
     'Two intents, one product: goal-first in 7 steps and goal-free in 5, one decision per screen.',
     '## Key decisions',
-    'Goal-first, not instrument-first: users say “I want a home,” not “I want a Large Cap Index Fund.”',
+    'Goal-first: users say “I want a home” instead of “I want a Large Cap Index Fund.”',
     'Curated 3-fund choice per category with its rationale, instead of a browse-everything marketplace.',
-    'Sequential flow: Amount → Allocation → Funds → Review. Never a 50-fund dashboard on day one.',
+    'Sequential flow: Amount → Allocation → Funds → Review. One screen asks one question, so there is no 50-fund dashboard on day one.',
     'Accessible dark UI: never color-only signals, ≥44px targets, tabular figures that stay aligned.',
     '## Solution',
     'Name a goal with a target and timeline; Sampatti shows current value vs target, the SIP running, projected growth, and what to raise when behind pace.',
@@ -103,43 +103,47 @@ export const iaData = {
   <Image src={overview} alt="Sampatti Overview" className="h-auto w-full rounded-xl" />
 </section>
 
-{/* Try it first — interactive prototype */}
+{/* Try it live — interactive prototype */}
 
-<section id="prototype" class="mb-20">
-  <h2 class="mt-4 text-2xl font-bold tracking-tight text-[color:var(--case-accent)] md:text-3xl">Try it first</h2>
-  <p class="mt-3 mb-8 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">Don't read about it — use it.</p>
-
-<p class="text-foreground/70 mb-8 leading-relaxed">
-  A working slice of the concept, coded right into this page: name a goal (or pick a preset), set
-  the amount and timeline, drag your equity/debt mix, choose funds — and watch the projection and
-  the final screen respond to your numbers. Everything after this section explains why it's designed
-  this way.
-</p>
-
-  <div class="not-prose flex justify-center">
-    <SampattiPrototype client:visible />
+<section id="prototype" className="mb-20">
+  <div className="not-prose grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_393px] lg:items-start lg:gap-12">
+    <div className="lg:pt-2">
+      <h2 className="mt-4 text-2xl font-bold tracking-tight text-[color:var(--case-accent)] md:text-3xl">
+        {'Try it live'}
+      </h2>
+      <p className="mt-3 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">
+        {'Start with a goal. Watch the plan take shape.'}
+      </p>
+      <p className="text-foreground/70 mt-6 leading-relaxed">
+        {
+          'A working slice of the concept, coded right into this page: name a goal (or pick a preset), set the amount and timeline, drag your equity/debt mix, choose funds, then watch the projection and the final screen respond to your numbers. Everything after this section explains why it’s designed this way.'
+        }
+      </p>
+      <p className="text-foreground/60 mt-6 text-xs">
+        {
+          'Concept prototype. Projections use monthly compounding at assumed returns (~11% equity, ~7% debt). Illustrative, not guaranteed.'
+        }
+      </p>
+    </div>
+    <div className="flex justify-center lg:justify-end">
+      <SampattiPrototype client:visible />
+    </div>
   </div>
-  <p class="text-foreground/60 mt-4 text-center text-xs">
-    Concept prototype. Projections use monthly compounding at assumed returns (~11% equity, ~7% debt)
-    — illustrative, not guaranteed.
-  </p>
 </section>
 
 {/* The Problem */}
 
 <section id="problem" class="mb-20">
   <h2 class="mt-4 text-2xl font-bold tracking-tight text-[color:var(--case-accent)] md:text-3xl">The problem</h2>
-  <p class="mt-3 mb-8 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">40 million first-time investors. Most never make their first investment.</p>
+  <p class="mt-3 mb-8 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">40 million people joined as first-time investors. Most never make their first investment.</p>
 
 <p class="text-foreground/70 mb-8 text-lg leading-relaxed">
-  The apps are polished. The intent is real. The infrastructure exists. Yet the gap between knowing
-  and doing keeps widening.
+  The apps are polished, the intent is real, and the infrastructure exists, yet the gap between
+  knowing and doing keeps widening.
 </p>
 
 <div class="mb-8">
-  <h3 className="mb-3 text-xl font-bold text-[#fafafa]">
-    The gap is not knowledge. It is confidence.
-  </h3>
+  <h3 className="mb-3 text-xl font-bold text-[#fafafa]">The gap is confidence.</h3>
   <p className="text-foreground/70 leading-relaxed">
     Every major Indian investment app is designed for the moment after the decision to invest. None
     are designed for the moment before it. Users arrive informed, ready, and find nothing that helps
@@ -152,28 +156,30 @@ export const iaData = {
   <div class="flex h-full flex-col rounded-xl border border-white/10 bg-white/[0.02] p-5">
     <dt class="text-2xl font-bold text-[color:var(--case-accent)]">35M</dt>
     <dd class="text-foreground/80 mt-3 text-base">
-      Active SIP accounts despite 40M new investors joining since 2020
+      Active SIP accounts, even though 40M new investors have joined since 2020
     </dd>
     <p class="text-foreground/60 mt-auto pt-4 text-xs">Source: SEBI, 2024</p>
   </div>
   <div class="flex h-full flex-col rounded-xl border border-white/10 bg-white/[0.02] p-5">
     <dt class="text-2xl font-bold text-[color:var(--case-accent)]">1.43Cr</dt>
     <dd class="text-foreground/80 mt-3 text-base">
-      Dormant SIP folios removed in a single 2025 cleanup. Registered, never actively contributing.
+      Dormant SIP folios removed in a single 2025 cleanup. They had been registered but were never
+      actively contributing.
     </dd>
     <p class="text-foreground/60 mt-auto pt-4 text-xs">Source: AMFI India, May 2025</p>
   </div>
   <div class="flex h-full flex-col rounded-xl border border-white/10 bg-white/[0.02] p-5">
     <dt class="text-2xl font-bold text-[color:var(--case-accent)]">10M / 7.3M</dt>
     <dd class="text-foreground/80 mt-3 text-base">
-      Zerodha Varsity learners vs. active traders. More people learning than doing.
+      Zerodha Varsity learners compared with active traders. More people are learning than doing.
     </dd>
     <p class="text-foreground/60 mt-auto pt-4 text-xs">Source: Zerodha, 2024</p>
   </div>
   <div class="flex h-full flex-col rounded-xl border border-white/10 bg-white/[0.02] p-5">
     <dt class="text-2xl font-bold text-[color:var(--case-accent)]">27%</dt>
     <dd class="text-foreground/80 mt-3 text-base">
-      Indian adults who are financially literate. The knowledge exists. The action doesn't.
+      Indian adults who are financially literate. The knowledge is there, but it has not turned into
+      action.
     </dd>
     <p class="text-foreground/60 mt-auto pt-4 text-xs">Source: NCFE / SEBI FLS</p>
   </div>
@@ -187,8 +193,8 @@ export const iaData = {
   <h2 class="mt-4 mb-8 text-2xl font-bold tracking-tight text-[color:var(--case-accent)] md:text-3xl">Research</h2>
   <div id="segments">
     <h3 class="mb-3 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">Who we’re designing for</h3>
-    <p class="text-xl font-bold tracking-tight text-[#fafafa] md:text-2xl">Four segments. One deliberate focus.</p>
-    <p class="text-foreground/70 mt-3 mb-8 text-base leading-relaxed">Mapping the full landscape before narrowing — to show why choice matters.</p>
+    <p class="text-xl font-bold tracking-tight text-[#fafafa] md:text-2xl">I mapped four segments and chose one.</p>
+    <p class="text-foreground/70 mt-3 mb-8 text-base leading-relaxed">All four segments are mapped below, so the narrowing is visible.</p>
 
 <div class="not-prose mb-8 grid gap-6 md:grid-cols-2">
   <div class="rounded-xl border border-white/10 bg-white/[0.02] p-6">
@@ -222,7 +228,7 @@ export const iaData = {
     <p class="text-foreground/70 text-sm leading-relaxed">
       Understands personal finance concepts. Has watched finance content, read articles, and
       researched platforms. Has downloaded an investment app and completed KYC, but has never made a
-      single investment. Stuck at the decision threshold, not the knowledge threshold.
+      single investment. Stuck at the decision threshold.
     </p>
   </div>
   <div class="rounded-xl border border-white/10 bg-white/[0.02] p-6">
@@ -238,13 +244,15 @@ export const iaData = {
 </div>
 
   <p class="text-foreground/70 leading-relaxed">
-    Segment 3 was chosen because it has the clearest unmet need, the most designable problem, and the strongest business case. Users at this point have money and intent — the shortest conversion path — and need personalised guidance, not overwhelming options.
+    Segment 3 was chosen for its clearest unmet need and the shortest path to a first investment.
+    Users here already have money and intent, and they need personalised guidance rather than an
+    overwhelming list of options.
   </p>
   </div>
 
   <div id="persona" class="mt-14">
     <h3 class="mb-3 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">User persona</h3>
-    <p class="mb-8 text-xl font-bold tracking-tight text-[#fafafa] md:text-2xl">Rohan Mehta, 23. Aware but inactive.</p>
+    <p class="mb-8 text-xl font-bold tracking-tight text-[#fafafa] md:text-2xl">Rohan Mehta, 23. Aware, but hasn't invested yet.</p>
 
 <div class="mb-8 rounded-xl border border-[color:var(--case-accent)]/30 bg-[color:var(--case-accent)]/5 p-6">
   <p className="mb-1 text-sm leading-relaxed text-gray-300">
@@ -265,7 +273,7 @@ export const iaData = {
       <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">Goals</h3>
       <ul class="text-foreground/70 space-y-2 text-sm leading-relaxed list-disc pl-5 marker:text-[color:var(--case-accent)]">
         <li>Build a financial safety net without depending on parents</li>
-        <li>Feel financially capable, not just financially active</li>
+        <li>Feel financially capable rather than merely active</li>
         <li>Take a first step that's reversible</li>
       </ul>
     </div>
@@ -306,28 +314,28 @@ export const iaData = {
 
 <section id="principles" class="mb-20">
   <h2 class="mt-4 text-2xl font-bold tracking-tight text-[color:var(--case-accent)] md:text-3xl">Design principles</h2>
-  <p class="mt-3 mb-8 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">Five decisions that shaped every screen.</p>
+  <p class="mt-3 mb-8 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">Five decisions shaped every screen.</p>
 
   <div class="not-prose flex flex-col gap-6">
     <div class="rounded-xl border border-white/10 bg-white/[0.02] p-6">
-      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">Start with intent, not instrument</h3>
-      <p class="text-foreground/70 text-sm leading-relaxed">The experience is anchored on the user's job-to-be-done — "I want a home" — not the financial instrument, "I want a Large-Cap Index Fund." Fund selection only surfaces after the user has already made an emotional commitment to an outcome. This inverts the standard fintech discovery model (browse, filter, hope you find purpose) and uses a goal-first architecture instead, which reduces the abstraction gap between the user's mental model and the product's structure.</p>
+      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">Start with intent</h3>
+      <p class="text-foreground/70 text-sm leading-relaxed">The flow starts from what the user wants, like "I want a home." The fund category ("I want a Large-Cap Index Fund") only appears after the user has committed to that outcome. Most investment apps open with a browse-and-filter catalogue. Here the goal comes first, so the user never has to translate their plan into product categories.</p>
     </div>
     <div class="rounded-xl border border-white/10 bg-white/[0.02] p-6">
-      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">Opinionated defaults with escape hatches</h3>
-      <p class="text-foreground/70 text-sm leading-relaxed">The app recommends an 80/20 allocation based on timeline, but never locks it. A slider and preset chips allow override from 0/100 to 100/0. This balances cognitive ease for beginners (who need guidance) with agency for informed users (who want control). The default is derived from logic — time horizon plus risk profiling — but the interface makes override feel like a first-class feature, not a hidden setting.</p>
+      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">A recommended mix, easy to change</h3>
+      <p class="text-foreground/70 text-sm leading-relaxed">The app recommends an 80/20 equity/debt split based on the timeline, but never locks it. A slider and preset chips let anyone move all the way from 0/100 to 100/0. Beginners get a starting point to accept, and experienced users can change it in plain sight. The default comes from the time horizon and risk profile, and overriding it takes one drag.</p>
     </div>
     <div class="rounded-xl border border-white/10 bg-white/[0.02] p-6">
-      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">Curated discovery over infinite browse</h3>
-      <p class="text-foreground/70 text-sm leading-relaxed">The app shows three funds per category — one recommended, two alternatives — rather than an exhaustive marketplace. This is a deliberate choice-architecture decision. Hick's Law predicts that more options increase decision time and decrease satisfaction. By curating direct-plan index funds with transparent selection criteria (expense ratio, consistency), it removes noise without removing agency. The "Recommended" badge is backed by a rationale, not an algorithmic black box.</p>
+      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">Three funds per category</h3>
+      <p class="text-foreground/70 text-sm leading-relaxed">The app shows three funds per category: one recommended, two alternatives. More options take longer to choose between and leave people less satisfied, so the list is limited to direct-plan index funds picked on stated criteria such as low expense ratio and consistent returns. The "Recommended" badge always comes with the reason it was picked.</p>
     </div>
     <div class="rounded-xl border border-white/10 bg-white/[0.02] p-6">
-      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">Radical transparency as a trust pattern</h3>
-      <p class="text-foreground/70 text-sm leading-relaxed">Treating friction as content, not an edge case to bury. Exit loads, tax implications, and assumed rates are surfaced at the point of decision, not hidden in scheme documents. Most financial products use security theater — lock icons, "100% safe" badges — to build trust. This product has information honesty instead. Every fund card shows the exit load. Every graph carries its assumptions. This follows the progressive disclosure model: the user sees what they need to decide, and can expand for deeper regulatory context.</p>
+      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">Show the costs and the assumptions</h3>
+      <p class="text-foreground/70 text-sm leading-relaxed">Exit loads, tax implications, and assumed rates appear at the point of decision instead of being left in scheme documents. Most financial products build trust with lock icons and "100% safe" badges. This one shows the numbers. Every fund card shows the exit load. Every graph carries its assumptions. The user sees what they need to decide now, and can expand for the regulatory detail if they want it.</p>
     </div>
     <div class="rounded-xl border border-white/10 bg-white/[0.02] p-6">
-      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">One decision per surface</h3>
-      <p class="text-foreground/70 text-sm leading-relaxed">No screen asks the user to optimize a portfolio before they understand what a SIP is. The flow is strictly sequential: Amount, Allocation, Funds, Review. This applies cognitive load theory and the wizard pattern to a traditionally dense domain. By isolating each variable to its own screen, it prevents decision paralysis. The user never faces a dashboard of 50 funds on day one; they face one question at a time, with contextual education.</p>
+      <h3 class="mb-3 text-lg font-semibold text-[#fafafa]">One question per screen</h3>
+      <p class="text-foreground/70 text-sm leading-relaxed">No screen asks the user to optimise a portfolio before they understand what a SIP is. The flow is strictly sequential: Amount, Allocation, Funds, Review. Each screen isolates one variable, so the user never faces a dashboard of 50 funds on day one. They answer one question at a time, with the context needed to answer it.</p>
     </div>
   </div>
 </section>
@@ -336,7 +344,7 @@ export const iaData = {
 
 <section id="architecture" class="mb-20">
   <h2 class="mt-4 text-2xl font-bold tracking-tight text-[color:var(--case-accent)] md:text-3xl">Information architecture</h2>
-  <p class="mt-3 mb-8 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">Two paths, one decision per surface.</p>
+  <p class="mt-3 mb-8 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">There are two paths through the flow, and every screen asks one question.</p>
 
 <div class="not-prose mb-10">
   <IATree data={iaData} />
@@ -344,7 +352,7 @@ export const iaData = {
 
   <div class="not-prose flex flex-col gap-6">
     <div class="rounded-xl border border-white/10 bg-white/[0.02] p-6">
-      <h3 class="mb-2 text-lg font-semibold text-[#fafafa]">Flow A — Invest with a goal</h3>
+      <h3 class="mb-2 text-lg font-semibold text-[#fafafa]">Flow A: Invest with a goal</h3>
       <p class="text-foreground/70 mb-6 text-sm leading-relaxed">Goal-first architecture for users who know what they are saving for.</p>
       <div class="not-prose mb-2 flex justify-end">
         <FlowScrollButton
@@ -392,8 +400,8 @@ export const iaData = {
       </ol>
     </div>
     <div class="rounded-xl border border-white/10 bg-white/[0.02] p-6">
-      <h3 class="mb-2 text-lg font-semibold text-[#fafafa]">Flow B — Invest without a goal</h3>
-      <p class="text-foreground/70 mb-6 text-sm leading-relaxed">For users who want to start investing without naming a goal or timeline. Allocation is exposed earlier as a 0–100 slider.</p>
+      <h3 class="mb-2 text-lg font-semibold text-[#fafafa]">Flow B: Invest without a goal</h3>
+      <p class="text-foreground/70 mb-6 text-sm leading-relaxed">For users who want to start investing without naming a goal or timeline. Allocation is exposed earlier as a 0 to 100 slider.</p>
       <ol class="flex gap-4 overflow-x-auto pb-2">
         <li class="relative min-w-[128px] flex-1 before:absolute before:left-9 before:-right-4 before:top-3.5 before:h-px before:bg-white/15 before:content-[''] last:before:hidden">
           <span class="text-[color:var(--case-accent)] mb-3 flex h-7 w-7 items-center justify-center rounded-lg bg-[color:var(--case-accent)]/10 text-sm font-bold">1</span>
@@ -408,7 +416,7 @@ export const iaData = {
         <li class="relative min-w-[128px] flex-1 before:absolute before:left-9 before:-right-4 before:top-3.5 before:h-px before:bg-white/15 before:content-[''] last:before:hidden">
           <span class="text-[color:var(--case-accent)] mb-3 flex h-7 w-7 items-center justify-center rounded-lg bg-[color:var(--case-accent)]/10 text-sm font-bold">3</span>
           <p class="text-sm font-semibold text-[#fafafa]">Fund selection</p>
-          <p class="text-foreground/60 mt-1 text-xs leading-relaxed">3 equity plus 3 debt, 0–100 slider</p>
+          <p class="text-foreground/60 mt-1 text-xs leading-relaxed">3 equity plus 3 debt, 0 to 100 slider</p>
         </li>
         <li class="relative min-w-[128px] flex-1 before:absolute before:left-9 before:-right-4 before:top-3.5 before:h-px before:bg-white/15 before:content-[''] last:before:hidden">
           <span class="text-[color:var(--case-accent)] mb-3 flex h-7 w-7 items-center justify-center rounded-lg bg-[color:var(--case-accent)]/10 text-sm font-bold">4</span>
@@ -435,10 +443,10 @@ export const iaData = {
   <p class="text-foreground/70 leading-relaxed">
     Sampatti replaces the overwhelming fund catalogue with a single personalised recommendation
     based on two questions about your financial situation and risk tolerance. The first SIP starts
-    at ₹100, pause anytime, stop anytime, no exit fees. Every term is explained in plain language
-    where it appears, not buried in a glossary. Projections are calculated from your actual income
-    and age, not generic calculators. And the guidance adapts as you invest, growing with you from
-    first SIP to multiple goals.
+    at ₹100, and you can pause or stop it at any time with no exit fees. Every term is explained in
+    plain language where it appears instead of being left to a glossary. Projections use your actual
+    income and age instead of a generic calculator. The guidance also adapts as you invest, growing
+    from a first SIP to multiple goals.
   </p>
 </div>
 
@@ -549,11 +557,11 @@ export const iaData = {
       <div>
         <p class="text-sm font-semibold text-[#fafafa]">SIP continuation rate at month 3.</p>
         <p class="text-foreground/70 text-sm leading-relaxed">
-          The most honest metric in Indian fintech — committed vs tried-and-quit.
+          Shows who committed and who tried and quit.
         </p>
       </div>
       <div>
-        <p class="text-sm font-semibold text-[#fafafa]">Fund switch rate in months 1–6.</p>
+        <p class="text-sm font-semibold text-[#fafafa]">Fund switch rate in months 1 to 6.</p>
         <p class="text-foreground/70 text-sm leading-relaxed">
           If many switch, the "Recommended" badge isn't trusted.
         </p>
@@ -577,7 +585,9 @@ export const iaData = {
 </div>
 
   <p class="text-foreground/60 text-sm leading-relaxed">
-    This section describes the questions a real product would need to answer — not targets it has hit. I have not run this product with users. The number that would justify any of these metrics is the first cohort of users who actually use it.
+    This section lists the questions a real product would need to answer. None of these are targets
+    I have hit, because I have not run this product with users. The number that would justify any
+    of these metrics is the first cohort of users who actually use it.
   </p>
 </section>
 
@@ -585,24 +595,26 @@ export const iaData = {
 
 <section id="accessibility" class="mb-20">
   <h2 class="mt-4 text-2xl font-bold tracking-tight text-[color:var(--case-accent)] md:text-3xl">Accessibility</h2>
-  <p class="mt-3 mb-8 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">The mindset behind the design.</p>
+  <p class="mt-3 mb-8 text-2xl font-bold tracking-tight text-[#fafafa] md:text-3xl">How accessibility shaped the design.</p>
 
 <h3 class="mb-4 text-xl font-bold text-[#fafafa]">Accessibility and inclusion</h3>
 <ul class="text-foreground/70 mb-10 space-y-3 leading-relaxed">
   <li>
-    Dark mode chosen for visual calm in a finance context — the eye scans numbers, not lifestyle
-    imagery, and a darker surface reduces competing visual weight on charts.
+    Dark mode was chosen for visual calm in a finance context. The eye scans numbers rather than
+    lifestyle imagery, and a darker surface reduces competing visual weight on charts.
   </li>
-  <li>Color is never the only signal: badges carry text labels alongside their tone.</li>
+  <li>
+    Badges always carry a text label as well as a colour, so colour alone never carries the meaning.
+  </li>
   <li>All interactive targets meet ≥44px touch.</li>
   <li>
     IBM Plex Mono is used for currency to prevent digit jitter during balance animations and to keep
     tabular figures aligned.
   </li>
   <li>
-    Honest about what is not yet tested: keyboard-only navigation on the allocation slider,
-    low-vision contrast between gold accent and dark-green surface, and screen-reader labeling for
-    the projection graph data points.
+    Some things are not tested yet, including keyboard-only navigation on the allocation slider,
+    low-vision contrast between the gold accent and the dark-green surface, and screen-reader
+    labelling for the projection graph data points.
   </li>
 </ul>
 </section>
@@ -615,13 +627,23 @@ export const iaData = {
   <div class="border-[color:var(--case-accent)]/30 bg-[color:var(--case-accent)]/5 rounded-xl border p-6 md:p-8">
     <div class="text-foreground/80 space-y-5 leading-relaxed">
       <p>
-        Designing Sampatti taught me that the hardest part of an investment app isn't picking funds — it's getting someone who downloaded an app, finished KYC, and still hasn't invested across the threshold. The gap is not financial literacy. It is decision confidence. Every screen in this case study is an answer to that one question.
+        Designing Sampatti taught me that the hardest part of an investment app comes after the
+        download and the KYC. Someone can do both and still not invest. Getting that person across
+        the threshold is the real work, and it comes down to confidence rather than literacy. Every
+        screen in this case study is an answer to that.
       </p>
       <p>
-        A note on where I started: I was new to finance when I began this project. I did not know enough about mutual funds, SEBI rules, or the Indian investment landscape to design for it credibly. So this was also a personal upskill — days of reading AMFI disclosures, scrolling through and reading about leading fin-tech apps in India, listening to investor podcasts, and asking people who actually invest what they wish their first app had done differently. The product you see here is the result of that learning.
+        I was new to finance when I began this project. I did not know enough about mutual funds,
+        SEBI rules, or how investing works in India to design for it credibly, so this was also
+        a personal upskill. I spent days reading AMFI disclosures, scrolling through leading
+        fin-tech apps in India, listening to investor podcasts, and asking people who actually
+        invest what they wish their first app had done differently. The product you see here is
+        the result of that learning.
       </p>
       <p>
-        And to be clear about what this case study is not: it is not a finished product. There are screens I would redesign, assumptions I would test, and flows I would simplify further with real user feedback. The product will keep evolving.
+        This case study does not describe a finished product. There are screens I would redesign,
+        assumptions I would test, and flows I would simplify further with real user feedback. The
+        product will keep evolving.
       </p>
     </div>
   </div>
