@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import screensData from './sampatti-screens.json';
+import { DEBT_FUNDS, EQUITY_FUNDS } from './sampatti/funds';
+import { FundList } from './sampatti/FundList';
+import { BG, CARD, GOLD, IBM_PLEX, INK, MUTED, SANS, TEXT } from './sampatti/tokens';
 
 /**
  * Sampatti — interactive concept prototype.
@@ -63,15 +66,7 @@ const FRAME_SRC: Record<ScreenId | 'review-un', string> = {
   success: assetUrl(frameSuccess),
 };
 
-const BG = '#0f1f13';
-const CARD = '#1d2e21';
-const GOLD = '#ddb765';
-const TEXT = '#e2e2e2';
-const MUTED = '#8e9991';
-const INK = '#1e231f';
-
-// The Figma render sets the hero "N years" value in IBM Plex Mono Medium.
-const IBM_PLEX = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace";
+// Palette + font stacks live in ./sampatti/tokens (shared with FundCard).
 
 // Goal icons — vuesax outline variants exported verbatim from the Figma
 // file. The name-screen render bakes the Education book; other goals mask
@@ -219,7 +214,7 @@ export function SampattiPrototype() {
           fontWeight: o.w ?? (o.b ? 600 : 400),
           textAlign: o.align ?? 'left',
           display: 'block',
-          fontFamily: o.font ?? "-apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif",
+          fontFamily: o.font ?? SANS,
           letterSpacing: o.ls ?? ((o.s ?? 14) >= 26 ? '-0.3px' : 0),
         }}
       >
@@ -344,12 +339,36 @@ export function SampattiPrototype() {
   const inrShort = (b: number) => (b >= 1e5 ? `${b / 1e5}L` : `${b / 1e3}K`);
   const overlays: ReactNode[] = [];
 
+  // Short Figma frames (Goal, SIP) are 852 tall while the phone viewport is
+  // 914, so their baked CTA row (y 756..804 in the frame) floats 62px above
+  // the phone's bottom edge. Erase that baked band and redraw the same band
+  // shifted down so the CTA sits above the pinned home indicator, with the
+  // same spacing as the taller frames. Returns the vertical shift for taps.
+  const pinShortCta = (frame: 'name' | 'sip') => {
+    const bandTop = 752;
+    const bandH = 63;
+    const shift = PHONE_H - SCREENS[frame].h;
+    overlays.push(px(0, bandTop, PHONE_W, bandH, { background: BG, zIndex: 4 }));
+    overlays.push(
+      px(0, bandTop + shift, PHONE_W, bandH, {
+        backgroundImage: `url(${FRAME_SRC[frame]})`,
+        backgroundSize: `${PHONE_W}px ${SCREENS[frame].h}px`,
+        backgroundPosition: `0px -${bandTop}px`,
+        backgroundRepeat: 'no-repeat',
+        zIndex: 6,
+      }),
+    );
+    return shift;
+  };
+
   // Stepper: mask the full strip and redraw the visible steps. Steps the
   // user skipped (100% equity → no Debt step, 100% debt → no Equity step)
   // are excluded, and the remaining bars WIDEN to fill the freed space:
   // 5 steps keep Figma's exact rhythm (66px bars, 8px gaps), 4 steps grow
   // to ~84px bars with the same 8px gaps so the strip stays full.
-  if (['name', 'timeline', 'sip', 'funds', 'funds2', 'review'].includes(screen)) {
+  // The review screen has no stepper in Figma — its frames show "YOUR PLAN"
+  // at (16, 154) instead, already baked into the render.
+  if (['name', 'timeline', 'sip', 'funds', 'funds2'].includes(screen)) {
     const stepIdx = ORDER.indexOf(screen);
     const showEquity = equity > 0;
     const showDebt = equity < 100;
@@ -457,8 +476,11 @@ export function SampattiPrototype() {
         chip(x, 328, 85, `+ ₹${inrShort(b)}`, false, () => setTarget((t) => t + b), true),
       ),
     );
+    const ctaShift = pinShortCta('name');
     overlays.push(
-      tap(16, 756, 361, 48, 'Continue', () => setScreen('timeline'), { background: 'transparent' }),
+      tap(16, 756 + ctaShift, 361, 48, 'Continue', () => setScreen('timeline'), {
+        background: 'transparent',
+      }),
     );
     overlays.push(
       tap(16, 90, 44, 44, 'Back', () => setScreen(nameFrom === 'home' ? 'home' : 'why')),
@@ -703,15 +725,18 @@ export function SampattiPrototype() {
         { s: 12, c: MUTED, lh: 17, bg: 'transparent' },
       ),
     );
+    const ctaShift = pinShortCta('sip');
     overlays.push(
-      tap(16, 756, 175, 48, 'Skip for now', () => {
+      tap(16, 756 + ctaShift, 175, 48, 'Skip for now', () => {
         setSip(0);
         setScreen(equity === 0 ? 'funds2' : 'funds');
       }),
     );
     // 100% debt → skip the equity screen; otherwise go to equity first
     overlays.push(
-      tap(203, 756, 175, 48, 'Continue', () => setScreen(equity === 0 ? 'funds2' : 'funds')),
+      tap(203, 756 + ctaShift, 175, 48, 'Continue', () =>
+        setScreen(equity === 0 ? 'funds2' : 'funds'),
+      ),
     );
     overlays.push(tap(16, 90, 44, 44, 'Back', back));
   } else if (screen === 'funds' || screen === 'funds2') {
@@ -724,6 +749,7 @@ export function SampattiPrototype() {
         screen === 'funds' ? `Equity Funds • ${equity}%` : `Debt Funds • ${100 - equity}%`,
         {
           s: 16,
+          b: true,
           c: TEXT,
         },
       ),
@@ -743,106 +769,49 @@ export function SampattiPrototype() {
         },
       ),
     );
-    const rects: number[][] =
-      screen === 'funds'
-        ? [
-            [16, 322, 215],
-            [16, 553, 172],
-            [16, 741, 172],
-          ]
-        : [
-            [16, 334, 215],
-            [16, 565, 172],
-            [16, 753, 194],
-          ];
-    const sel = screen === 'funds' ? equityFund : debtFund;
-    const setSel = screen === 'funds' ? setEquityFund : setDebtFund;
-    const names =
-      screen === 'funds'
-        ? ['UTI Nifty 50 Index Fund', 'HDFC Nifty 50 Index Fund', 'Axis Nifty 50 Index Fund']
-        : [
-            'HDFC Short Term Debt fund',
-            'Kotak Bond Short Term fund',
-            'Aditya Birla Corporate Bond fund',
-          ];
-    // The card 1 gold ring + 40px gold glow are baked into the render (the
-    // "Suggested" chip is already muted grey in the base art). When another
-    // card is picked, erase card 1's whole footprint + glow zone back to BG,
-    // rebuild it as a plain unselected card (flat CARD fill, radius 20, no
-    // stroke/shadow), and restore its baked interior (text, stats, chip,
-    // button) clipped 4px inside the bounds — the ring lives in that outer
-    // 4px — so no ring, glow or corner arc survives. The shadow only ever
-    // shows on the live selected card.
-    if (sel !== 0) {
-      const cardY = screen === 'funds' ? 322 : 334;
-      const frameH = SCREENS[screen].h;
-      // Glow reaches 40px above and fills the 16px gap down to card 2.
-      overlays.push(px(0, cardY - 40, 393, 271, { background: BG, zIndex: 4 }));
-      overlays.push(
-        px(
-          16,
-          cardY,
-          361,
-          215,
-          { background: CARD, borderRadius: 20, zIndex: 4 },
-          undefined,
-          'funds-card1-fill',
-        ),
-      );
-      overlays.push(
-        px(
-          16,
-          cardY,
-          361,
-          215,
-          {
-            backgroundImage: `url(${FRAME_SRC[screen]})`,
-            backgroundSize: `${PHONE_W}px ${frameH}px`,
-            backgroundPosition: `-16px -${cardY}px`,
-            backgroundRepeat: 'no-repeat',
-            clipPath: 'inset(4px round 16px)',
-            zIndex: 5,
-          },
-          undefined,
-          'funds-card1-restore',
-        ),
-      );
-      // The erase also wipes the static subtitle between the heading and the
-      // card, so redraw it. Debt's wraps after "better" in the design.
-      overlays.push(
-        dtext(
-          15.5,
-          screen === 'funds' ? 290 : 293,
-          screen === 'funds' ? 361 : 300,
-          screen === 'funds' ? 18 : 34,
-          screen === 'funds'
-            ? 'Large cap index funds - Stable, long-term growth'
-            : 'Short duration funds - Stability with better returns',
-          {
-            s: 14,
-            c: MUTED,
-            lh: screen === 'funds' ? 17 : 12,
-            ls: screen === 'funds' ? 0.4 : 0.49,
-          },
-        ),
-      );
-    }
-    rects.forEach(([x, y, h], i) => {
-      // Card 1 (the suggested one) shows the baked gold ring when picked —
-      // only cards 2/3 get the drawn selection chrome + the design's gold
-      // glow, so the shadow is never doubled or left on a deselected card.
-      const picked = sel === i && i !== 0;
-      overlays.push(
-        tap(x, y, 361, h, names[i], () => setSel(i), {
-          background: picked ? 'rgba(221,183,101,0.05)' : 'transparent',
-          border: `2px solid ${picked ? 'rgba(221,183,101,0.75)' : 'transparent'}`,
-          boxShadow: picked
-            ? '0 0 40px 0 rgba(224,192,123,0.2), inset 0 0 0 1px rgba(221,183,101,0.15)'
-            : 'none',
-          borderRadius: 20,
-        }),
-      );
-    });
+    const isEquity = screen === 'funds';
+    const funds = isEquity ? EQUITY_FUNDS : DEBT_FUNDS;
+    const sel = isEquity ? equityFund : debtFund;
+    const setSel = isEquity ? setEquityFund : setDebtFund;
+    // Figma geometry: the card stack sits at x=16 and is 361 wide with 16px
+    // gaps. Heights come from the FundCard content itself (215 / 172 / 172 →
+    // 591 on Equity; 215 / 172 / 194 → 613 on Debt). Both stacks start at
+    // y=334 so heading → card spacing matches Debt (its two-line subtitle);
+    // Figma's Equity frame puts the cards at 322, 12px tighter.
+    const cardsTop = 334;
+    const cardsH = isEquity ? 591 : 613;
+    // Erase the baked cards and the suggested card's gold glow from the render
+    // so the live FundCard stack below is the only source of cards. The baked
+    // glow starts 40px above the render's card 1 (322 Equity / 334 Debt) and
+    // swallows the static fund subtitle, so the mask starts at that original
+    // glow top and runs past the live stack; the subtitle is redrawn on top of
+    // the mask and beneath the cards (in Figma the glow washes over it).
+    const maskTop = (isEquity ? 322 : 334) - 40;
+    overlays.push(
+      px(0, maskTop, PHONE_W, cardsTop + cardsH - maskTop, { background: BG, zIndex: 4 }),
+    );
+    overlays.push(
+      dtext(
+        16,
+        294,
+        339,
+        isEquity ? 12 : 24,
+        isEquity
+          ? 'Large cap index funds - Stable, long-term growth'
+          : 'Short duration funds - Stability with better returns',
+        { s: 12, b: true, c: MUTED, lh: 12, ls: 1 },
+      ),
+    );
+    overlays.push(
+      <FundList
+        key="fund-list"
+        funds={funds}
+        selected={sel}
+        onSelect={setSel}
+        top={cardsTop}
+        label={isEquity ? 'Equity funds' : 'Debt funds'}
+      />,
+    );
     overlays.push(tap(16, 977, 175, 48, 'Explore funds', () => undefined));
     // 100% equity → skip the debt screen, go straight to review
     overlays.push(
@@ -963,10 +932,14 @@ export function SampattiPrototype() {
         ),
       );
     }
-    // Allocation bar + labels follow the slider.
+    // Allocation bar + labels follow the slider. Figma's bar is a full-width
+    // muted track (#8e9991, radius 6) with a gold equity segment laid over it;
+    // the track must not be CARD-coloured or the debt share of the bar
+    // disappears into the card and the bar reads as cut off at the gold part.
     const barY = meetable ? 627 : 587;
     const labelY = meetable ? 643 : 603;
     overlays.push(px(32, barY, 329, 8, { background: CARD, zIndex: 4 }));
+    overlays.push(px(32, barY, 329, 8, { background: MUTED, borderRadius: 6, zIndex: 4 }));
     overlays.push(
       px(32, barY, Math.max(8, Math.round(329 * (equity / 100))), 8, {
         background: GOLD,
@@ -1123,6 +1096,20 @@ export function SampattiPrototype() {
     );
   }
 
+  // The short Figma frames (Goal, SIP, Success — 852 tall) bake the home
+  // indicator at their own bottom edge, so it floats ~62px above the bottom of
+  // the 914-tall phone. Erase that baked bar and pin a live indicator to the
+  // phone's bottom edge instead, matching Home and the taller frames.
+  const unmeetable = screen === 'review' && fv < target;
+  const frameKey: ScreenId | 'review-un' = unmeetable ? 'review-un' : screen;
+  const frameH = SCREENS[frameKey].h;
+  const shortFrame = frameH < PHONE_H;
+  if (shortFrame) {
+    // zIndex 4: clears the baked indicator in the frame image only, below the
+    // shifted CTA band (z6) and the live pinned indicator (z30).
+    overlays.push(px(120, frameH - 18, 153, 18, { background: BG, zIndex: 4 }));
+  }
+
   return (
     <div ref={wrapRef} className="mx-auto w-full" style={{ maxWidth: 393, scrollMarginTop: 84 }}>
       <div
@@ -1135,28 +1122,36 @@ export function SampattiPrototype() {
         }}
       >
         <div
-          className="absolute top-0 left-0 origin-top-left overflow-x-hidden overflow-y-auto"
+          className="proto-scroll absolute top-0 left-0 origin-top-left overflow-x-hidden overflow-y-auto"
           style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${scale})` }}
         >
-          {(() => {
-            const unmeetable = screen === 'review' && fv < target;
-            const frameKey: ScreenId | 'review-un' = unmeetable ? 'review-un' : screen;
-            const frameH = SCREENS[frameKey].h;
-            return (
-              <div className="relative" style={{ width: PHONE_W, height: frameH }}>
-                {/* Figma's own render — pixel-perfect base */}
-                <img
-                  src={FRAME_SRC[frameKey]}
-                  alt=""
-                  width={PHONE_W}
-                  height={frameH}
-                  className="block"
-                  draggable={false}
-                />
-                {overlays}
-              </div>
-            );
-          })()}
+          <div className="relative" style={{ width: PHONE_W, height: frameH }}>
+            {/* Figma's own render — pixel-perfect base */}
+            <img
+              src={FRAME_SRC[frameKey]}
+              alt=""
+              width={PHONE_W}
+              height={frameH}
+              className="block"
+              draggable={false}
+            />
+            {overlays}
+            {shortFrame ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute"
+                style={{
+                  left: 124.5,
+                  top: PHONE_H - 13,
+                  width: 144,
+                  height: 5,
+                  borderRadius: 100,
+                  background: '#fff',
+                  zIndex: 30,
+                }}
+              />
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -1177,6 +1172,11 @@ export function SampattiPrototype() {
         .proto-range--alloc::-moz-range-track { height: 5px; background: transparent; }
         .proto-range--years::-moz-range-thumb,
         .proto-range--alloc::-moz-range-thumb { width: 14px; height: 14px; border-radius: 999px; background: #1d2e21; border: 1px solid #ddb765; }
+        /* The phone frame scrolls internally when a screen is taller than the
+           viewport — keep that, but hide the scrollbar strip on its right edge. */
+        .proto-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+        .proto-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+        .sampatti-fund-card:focus-visible { outline: 2px solid #ddb765; outline-offset: 2px; }
         @keyframes proto-pop { 0% { transform: scale(0.4); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
         .proto-pop { animation: proto-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
         @keyframes proto-rise-k { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: translateY(0) } }
