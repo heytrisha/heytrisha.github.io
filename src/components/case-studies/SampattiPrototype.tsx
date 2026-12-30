@@ -936,16 +936,38 @@ export function SampattiPrototype() {
     // muted track (#8e9991, radius 6) with a gold equity segment laid over it;
     // the track must not be CARD-coloured or the debt share of the bar
     // disappears into the card and the bar reads as cut off at the gold part.
+    // (Distinct keys: px() derives keys from x/y/w, so the stacked layers
+    // would collide and leave a stray node behind when the screen changes.)
     const barY = meetable ? 627 : 587;
     const labelY = meetable ? 643 : 603;
-    overlays.push(px(32, barY, 329, 8, { background: CARD, zIndex: 4 }));
-    overlays.push(px(32, barY, 329, 8, { background: MUTED, borderRadius: 6, zIndex: 4 }));
     overlays.push(
-      px(32, barY, Math.max(8, Math.round(329 * (equity / 100))), 8, {
-        background: GOLD,
-        borderRadius: 6,
-        zIndex: 5,
-      }),
+      px(32, barY, 329, 8, { background: CARD, zIndex: 4 }, undefined, 'alloc-bar-mask'),
+    );
+    overlays.push(
+      px(
+        32,
+        barY,
+        329,
+        8,
+        { background: MUTED, borderRadius: 6, zIndex: 4 },
+        undefined,
+        'alloc-bar-track',
+      ),
+    );
+    overlays.push(
+      px(
+        32,
+        barY,
+        Math.max(8, Math.round(329 * (equity / 100))),
+        8,
+        {
+          background: GOLD,
+          borderRadius: 6,
+          zIndex: 5,
+        },
+        undefined,
+        'alloc-bar-fill',
+      ),
     );
     overlays.push(dtext(64, labelY, 105, 22, `Equity ${equity}%`, { s: 16, c: TEXT, bg: CARD }));
     overlays.push(
@@ -1015,47 +1037,90 @@ export function SampattiPrototype() {
     // Back goes to the last fund screen the user actually visited
     overlays.push(tap(16, 90, 44, 44, 'Back', () => setScreen(equity >= 100 ? 'funds' : 'funds2')));
   } else if (screen === 'success') {
-    // Mask the static check circle and draw an animated one.
-    overlays.push(px(131, 274, 132, 132, { background: BG, borderRadius: 999, zIndex: 4 }));
-    overlays.push(
-      px(
-        137,
-        280,
-        120,
-        120,
-        { zIndex: 5 },
-        <div
-          className="proto-pop flex h-full w-full items-center justify-center rounded-full"
-          style={{ background: '#e0c07b' }}
-        >
-          <span className="text-[56px] font-bold" style={{ color: INK }}>
-            ✓
-          </span>
-        </div>,
-      ),
-    );
-    // Confetti — brand colors, falling gently, forever.
-    CONFETTI.forEach((dot, i) => {
-      overlays.push(px(dot.x, 296, 8, 8, { zIndex: 6, background: BG }, null, `cfm${i}`));
+    // Wipe the baked success art — the scatter of dots, the check circle and
+    // its glow, the title and copy — so the animated version below is the only
+    // thing on screen. Only the CTA button (y 690..738) stays baked.
+    overlays.push(px(0, 70, PHONE_W, 620, { background: BG, zIndex: 4 }));
+
+    // (The baked confetti dots are wiped by the mask above and not redrawn.)
+
+    // Check circle — same 120×120 gold disc and 40px glow as Figma (136.5, 280),
+    // pops in; the tick is the frame's rounded checkmark drawn as a stroke so
+    // it can write itself on; two soft rings ripple out once behind it.
+    [0, 0.16].forEach((delay, i) => {
       overlays.push(
         <span
-          key={`cfx${i}`}
-          className="proto-fall absolute"
+          key={`ripple${i}`}
+          className="succ-ripple absolute"
           style={{
-            left: dot.x,
-            top: 296,
-            width: 8,
-            height: 8,
-            background: dot.c,
-            borderRadius: 999,
+            left: 136.5,
+            top: 280,
+            width: 120,
+            height: 120,
             zIndex: 6,
-            animationDelay: `${i * 0.35}s`,
-            animationDuration: `${3 + (i % 3) * 0.6}s`,
+            animationDelay: `${(0.2 + delay).toFixed(2)}s`,
           }}
         />,
       );
     });
-    // Goal name rises in under the title.
+    overlays.push(
+      px(
+        136.5,
+        280,
+        120,
+        120,
+        { zIndex: 7 },
+        <div
+          className="proto-pop relative flex h-full w-full items-center justify-center rounded-full"
+          style={{
+            background: '#e0c07b',
+            boxShadow: '0 0 40px 0 rgba(224,192,123,0.4)',
+          }}
+        >
+          <svg
+            width="120"
+            height="120"
+            viewBox="0 0 120 120"
+            className="absolute inset-0"
+            aria-hidden="true"
+          >
+            <path
+              className="succ-check"
+              d="M40.5 61 L54.5 77 L77 41"
+              fill="none"
+              stroke={INK}
+              strokeWidth="8.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>,
+        'success-circle',
+      ),
+    );
+
+    // Title, goal name and copy rise in after the circle has landed.
+    overlays.push(
+      px(
+        16,
+        428.5,
+        361,
+        38,
+        { zIndex: 5 },
+        <p
+          className="proto-rise proto-rise-0 text-center"
+          style={{
+            color: TEXT,
+            fontSize: 32,
+            lineHeight: '38px',
+            fontWeight: 600,
+            fontFamily: SANS,
+          }}
+        >
+          Your goal is live
+        </p>,
+      ),
+    );
     overlays.push(
       px(
         16,
@@ -1065,7 +1130,7 @@ export function SampattiPrototype() {
         { zIndex: 5 },
         <p
           className="proto-rise proto-rise-1 text-center text-[15px] font-semibold"
-          style={{ color: GOLD }}
+          style={{ color: GOLD, fontFamily: SANS }}
         >
           {finalName}
         </p>,
@@ -1077,10 +1142,10 @@ export function SampattiPrototype() {
         510,
         349,
         48,
-        { background: BG, zIndex: 5 },
+        { zIndex: 5 },
         <p
           className="proto-rise proto-rise-2 text-center text-[16px]"
-          style={{ color: MUTED, lineHeight: '24px' }}
+          style={{ color: MUTED, lineHeight: '24px', fontFamily: SANS }}
         >
           {sip > 0
             ? `₹${rupees(sip)} a month towards ${shortINR(target)} by ${endYear}. The start of something real.`
@@ -1177,16 +1242,22 @@ export function SampattiPrototype() {
         .proto-scroll { scrollbar-width: none; -ms-overflow-style: none; }
         .proto-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
         .sampatti-fund-card:focus-visible { outline: 2px solid #ddb765; outline-offset: 2px; }
-        @keyframes proto-pop { 0% { transform: scale(0.4); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
-        .proto-pop { animation: proto-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+        /* Success screen: check circle pop, checkmark write-on, ripple rings,
+           confetti spring-out + drift. */
+        @keyframes proto-pop { 0% { transform: scale(0.35); opacity: 0 } 62% { transform: scale(1.06); opacity: 1 } 100% { transform: scale(1) } }
+        .proto-pop { animation: proto-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+        @keyframes succ-check-k { from { stroke-dashoffset: 64 } to { stroke-dashoffset: 0 } }
+        .succ-check { stroke-dasharray: 64; stroke-dashoffset: 64; animation: succ-check-k 0.34s cubic-bezier(0.3, 0.6, 0.4, 1) 0.34s forwards; }
+        @keyframes succ-ripple-k { 0% { transform: scale(0.86); opacity: 0 } 12% { opacity: 0.5 } 100% { transform: scale(1.85); opacity: 0 } }
+        .succ-ripple { border-radius: 999px; border: 1.5px solid rgba(224,192,123,0.6); pointer-events: none; animation: succ-ripple-k 1.2s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
         @keyframes proto-rise-k { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: translateY(0) } }
         .proto-rise { animation: proto-rise-k 0.5s ease-out both; }
-        .proto-rise-1 { animation-delay: 0.15s; }
-        .proto-rise-2 { animation-delay: 0.3s; }
-        @keyframes proto-fall-k { 0% { transform: translateY(0) rotate(0deg); opacity: 0 } 12% { opacity: 0.9 } 85% { opacity: 0.5 } 100% { transform: translateY(150px) rotate(160deg); opacity: 0 } }
-        .proto-fall { animation: proto-fall-k 3.6s linear infinite; }
+        .proto-rise-0 { animation-delay: 0.16s; }
+        .proto-rise-1 { animation-delay: 0.42s; }
+        .proto-rise-2 { animation-delay: 0.58s; }
         @media (prefers-reduced-motion: reduce) {
-          .proto-pop, .proto-rise, .proto-fall { animation: none !important; }
+          .proto-pop, .proto-rise, .succ-ripple { animation: none !important; }
+          .succ-check { animation: none !important; stroke-dashoffset: 0 !important; }
         }
       `}</style>
     </div>
@@ -1329,16 +1400,5 @@ function spark(
     </svg>
   );
 }
-
-const CONFETTI = [
-  { x: 40, c: '#e0c07b' },
-  { x: 78, c: '#34d299' },
-  { x: 120, c: '#ef4444' },
-  { x: 168, c: '#a78cfa' },
-  { x: 212, c: '#e0c07b' },
-  { x: 252, c: '#34d299' },
-  { x: 296, c: '#ef4444' },
-  { x: 336, c: '#a78cfa' },
-];
 
 export default SampattiPrototype;
