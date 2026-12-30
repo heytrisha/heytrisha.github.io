@@ -1,7 +1,7 @@
 export const site = {
   firstName: 'Trisha',
   lastName: 'Agarwal',
-  title: 'UX/UI Designer',
+  title: 'Product Designer',
   email: 'designwithtrisha@gmail.com',
   resumeUrl: '/resume.pdf',
   socials: {
